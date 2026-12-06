@@ -10,4 +10,4 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Visit the app
-        run: curl -sL -A "Mozilla/5.0" -o /dev/null -w "%{http_code}\n" https://raahiq.streamlit.app/
+        run: curl -sL -c cookies.txt -b cookies.txt --max-time 120 -A "Mozilla/5.0" -o /dev/null -w "%{http_code}\n" https://raahiq.streamlit.app/
