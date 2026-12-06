@@ -19,7 +19,13 @@ def is_quota_or_rate_limit_error(e):
 
 
 def get_client(api_key):
-    return openrouteservice.Client(key=api_key)
+    # openrouteservice 2.3.3 (pinned in requirements.txt) defaults to the old
+    # api.openrouteservice.org host, which HeiGIT retired: every directions
+    # call there now returns HTTP 410 "Deprecated HeiGIT API URL" (confirmed
+    # in the Streamlit logs, 6 Dec 2026). The live host is api.heigit.org,
+    # which is also the default in openrouteservice 2.4.0+, so pin it here
+    # explicitly instead of relying on the library default.
+    return openrouteservice.Client(key=api_key, base_url="https://api.heigit.org")
 
 def _within_karachi(coords):
     lon, lat = coords[0], coords[1]
