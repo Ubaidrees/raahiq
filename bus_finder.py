@@ -375,7 +375,11 @@ def build_route_map(user_start_coords, user_end_coords, journey):
     stop_start_pt = flip(journey["stop_start_coords"])
     stop_end_pt = flip(journey["stop_end_coords"])
 
-    m = folium.Map(location=start_pt, zoom_start=13, tiles="cartodbpositron")
+    # Tiles: plain OpenStreetMap. The previous "cartodbpositron" preset now
+    # serves an "API KEY REQUIRED" watermark because CARTO made an API key
+    # mandatory for its basemaps (seen live 7 Dec 2026); OSM tiles are free
+    # and need no key.
+    m = folium.Map(location=start_pt, zoom_start=13, tiles="OpenStreetMap")
 
     folium.Marker(start_pt, popup="Your location", icon=folium.Icon(color="blue", icon="user")).add_to(m)
     folium.Marker(stop_start_pt, popup=f"Board {journey['route_id']} at {journey['start_stop']}",
