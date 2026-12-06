@@ -355,7 +355,11 @@ def get_bus_segment_estimate(from_coords, to_coords, api_key):
         s = r['features'][0]['properties']['summary']
         distance_km = round(s['distance'] / 1000, 2)
         duration_min = round((s['duration'] / 60) * BUS_SLOWDOWN_FACTOR)
-        return {'distance_km': distance_km, 'duration_min': duration_min}
+        # Keep the road-following geometry too: build_route_map draws the bus
+        # leg along the actual streets from this, instead of a straight line
+        # between the two stops (added 7 Dec 2026 at Ubaid's request).
+        geometry = r['features'][0]['geometry']['coordinates']
+        return {'distance_km': distance_km, 'duration_min': duration_min, 'geometry': geometry}
     except ApiError as e:
         if is_quota_or_rate_limit_error(e):
             raise
@@ -390,11 +394,23 @@ def build_route_map(user_start_coords, user_end_coords, journey):
 
     folium.PolyLine([start_pt, stop_start_pt], color="gray", weight=3, dash_array="6,8",
                      tooltip=f"Walk {journey['walk_to_stop']['duration_min']} min").add_to(m)
-    folium.PolyLine([stop_start_pt, stop_end_pt], color="#1D9E75", weight=5,
-                     tooltip=f"{journey['route_id']} — {journey['bus_leg']['duration_min']} min").add_to(m)
+    # Bus leg: draw the real road path (ORS geometry through the streets)
+    # when we have it; the straight stop-to-stop line is only a fallback.
+    bus_geometry = (journey.get('bus_leg') or {}).get('geometry')
+    if bus_geometry:
+        bus_path = [flip(c) for c in bus_geometry]
+        folium.PolyLine(bus_path, color="#1D9E75", weight=5,
+                         tooltip=f"{journey['route_id']} — {journey['bus_leg']['duration_min']} min").add_to(m)
+    else:
+        bus_path = [stop_start_pt, stop_end_pt]
+        folium.PolyLine(bus_path, color="#1D9E75", weight=5,
+                         tooltip=f"{journey['route_id']} — {journey['bus_leg']['duration_min']} min").add_to(m)
     folium.PolyLine([stop_end_pt, end_pt], color="gray", weight=3, dash_array="6,8",
                      tooltip=f"Walk {journey['walk_to_dest']['duration_min']} min").add_to(m)
 
     bounds = [start_pt, stop_start_pt, stop_end_pt, end_pt]
+    if bus_geometry:
+        step = max(1, len(bus_path) // 40)
+        bounds += bus_path[::step]
     m.fit_bounds(bounds, padding=(30, 30))
     return m
