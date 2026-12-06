@@ -1,0 +1,13 @@
+name: Keep RaahIQ awake
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Visit the app
+        run: curl -sL -A "Mozilla/5.0" -o /dev/null -w "%{http_code}\n" https://raahiq.streamlit.app/
