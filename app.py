@@ -47,8 +47,13 @@ if lang == "ur":
 
     /* Material Symbols icons must keep their own icon font. The blanket
        Nastaliq rule above was overriding it, so the icons showed up as
-       plain English words ("search", "send", "forum") inside the Urdu UI. */
+       plain English words ("search", "send", "forum") inside the Urdu UI.
+       Markdown icons are plain spans marked translate="no" (their icon
+       font sits in an inline style, which the !important rule above
+       beats), and widget icons carry data-testid="stIconMaterial", so
+       both shapes are restored here. */
     [data-testid="stIconMaterial"],
+    span[translate="no"],
     .material-symbols-rounded, .material-icons {
         font-family: 'Material Symbols Rounded' !important;
         line-height: 1 !important;
