@@ -436,11 +436,7 @@ with tab1:
                 st.markdown(f"""
                 <div class='route-fastest'>
                     <h2 style='color:var(--teal-700); margin:0; font-size:1.3rem;'>{t("fastest_card_title")}</h2>
-                    <p style='color:var(--ink-soft); margin:5px 0 12px 0; font-size:0.9rem;'>{t("via_fastest_route")}</p>
-                    <p class='price' style='color:var(--ink)'>{f['duration']} {t("mins_suffix")}</p>
-                    <p class='stat'>{f['distance']} km</p>
-                    <p class='stat'>{t("rickshaw_label")}</p>
-                    <p class='stat' style='color:var(--teal-700); font-weight:700; font-size:1.1rem'>Rs. {cost}</p>
+                    <p class='price' style='color:var(--ink)'>{f['distance']} km</p>
                     <p class='stat' style='color:{badge_color}; font-weight:700; margin-top:10px;'>{badge_emoji} {traffic_display.get(traffic_now, traffic_now)} {t("traffic_expected")} {s_time}</p>
                     <div class='stub-bottom'>
                         <a href='{link_drive}' target='_blank' class='maps-btn-blue'>{t("open_in_maps")}</a>
