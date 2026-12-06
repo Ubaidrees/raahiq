@@ -38,12 +38,30 @@ if lang == "ur":
     <style>
     html, body, [class*="css"], .stApp, p, span, div, label,
     h1, h2, h3, h4, .stat, .price, .route-badge,
-    .stMarkdown, .stButton button, .stSelectbox, .stRadio,
-    .stTextInput input, .stTextArea textarea, .stCaption {
+    .stMarkdown, .stButton button, .stRadio,
+    .stTextArea textarea, .stCaption {
         font-family: 'Noto Nastaliq Urdu', 'Manrope', sans-serif !important;
         line-height: 2.1 !important;
     }
     .header h1 { font-family: 'Space Grotesk', sans-serif !important; }
+
+    /* Material Symbols icons must keep their own icon font. The blanket
+       Nastaliq rule above was overriding it, so the icons showed up as
+       plain English words ("search", "send", "forum") inside the Urdu UI. */
+    [data-testid="stIconMaterial"],
+    .material-symbols-rounded, .material-icons {
+        font-family: 'Material Symbols Rounded' !important;
+        line-height: 1 !important;
+    }
+
+    /* Stop / location names are English (Latin script). Nastaliq's tall
+       line-height was clipping them inside the select boxes, so the
+       select and text inputs keep the Latin font in Urdu mode too. */
+    .stSelectbox [data-baseweb="select"] *,
+    .stTextInput input {
+        font-family: 'Manrope', sans-serif !important;
+        line-height: 1.5 !important;
+    }
     </style>
     """, unsafe_allow_html=True)
 
@@ -86,6 +104,7 @@ st.markdown("""
     h1, h2, h3, .price, .route-badge-number {
         font-family: 'Space Grotesk', sans-serif !important;
     }
+    h2, h3 { color: var(--teal-900); }
 
     /* ── Header: solid teal field with a dotted route-line motif instead
        of a photo+gradient hero — lighter to load, and grounded in the
@@ -124,9 +143,10 @@ st.markdown("""
        the subject matter — a dashed perforation instead of a generic
        colored top-border card. ── */
     .route-fastest {
-        background: var(--card);
+        background: linear-gradient(180deg, #FFFFFF 0%, #F7F1E1 100%);
         border-radius: 16px 16px 4px 4px;
         border: 1px solid var(--line);
+        border-top: 4px solid var(--amber-500);
         padding: 22px 24px 0 24px;
         text-align: center;
         position: relative;
@@ -449,11 +469,12 @@ with tab1:
                         st.info(t("try_time_suggestion", time=candidate_time, level=traffic_display.get(candidate_result, candidate_result)))
                         break
             else:
+                _fb_msg = t("fastest_unavailable") if internet_ok else t("needs_internet")
                 st.markdown(f"""
                 <div class='route-fastest'>
-                    <h2 style='color:var(--ink-soft); margin:0; font-size:1.3rem;'>{t("fastest_card_title")}</h2>
+                    <h2 style='color:var(--teal-700); margin:0; font-size:1.3rem;'>{t("fastest_card_title")}</h2>
                     <div class='stub-bottom'>
-                        <p style='color:var(--ink-soft); margin:0'>{t("needs_internet")}</p>
+                        <p style='color:var(--ink-soft); margin:0'>{_fb_msg}</p>
                     </div>
                 </div>
                 """, unsafe_allow_html=True)
@@ -508,8 +529,15 @@ with tab1:
                             st.caption(f"{t('server_busy_caption')} **{chosen_match['start_stop']}**, "
                                        f"{t('alight_near').lower()} **{chosen_match['end_stop']}**.")
                         else:
-                            st.caption(f"{t('board_near')} **{chosen_match['start_stop']}**, "
-                                       f"{t('alight_near').lower()} **{chosen_match['end_stop']}** — {t('no_live_data_caption')}")
+                            _cat_color = CATEGORY_COLORS.get(chosen_match['category'], "#12857A")
+                            st.markdown(f"""
+                            <div class='route-cheapest' style='border-left-color:{_cat_color}; margin-top:12px;'>
+                                <span class='route-badge' style='background:{_cat_color};'>{chosen_match['route_id']} · {chosen_match['category']}</span>
+                                <p class='stat'>{t("board_near")} <b>{chosen_match['start_stop']}</b></p>
+                                <p class='stat'>{t("alight_near")} <b>{chosen_match['end_stop']}</b></p>
+                            </div>
+                            """, unsafe_allow_html=True)
+                            st.caption(t("no_live_data_caption"))
                 else:
                     cat_color = CATEGORY_COLORS.get(chosen_match['category'], "#12857A")
                     st.markdown(f"""

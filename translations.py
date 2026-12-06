@@ -41,6 +41,7 @@ TRANSLATIONS = {
         "traffic_expected": "traffic expected at",
         "open_in_maps": "Open in Maps",
         "needs_internet": "Needs internet connection",
+        "fastest_unavailable": "The driving route could not be loaded right now. Your bus options are shown on the right.",
         "try_time_suggestion": ":material/lightbulb: Try **{time}** instead — traffic is expected to drop to **{level}**.",
 
         "bus_route_options_heading": ":material/directions_bus: Bus Route Options",
@@ -115,6 +116,7 @@ TRANSLATIONS = {
         "traffic_expected": "ٹریفک متوقع ہے بوقت",
         "open_in_maps": "میپس میں کھولیں",
         "needs_internet": "انٹرنیٹ کنکشن درکار ہے",
+        "fastest_unavailable": "ڈرائیونگ روٹ ابھی لوڈ نہیں ہو سکا۔ آپ کے بس آپشنز دائیں طرف دکھائے گئے ہیں۔",
         "try_time_suggestion": ":material/lightbulb: اس کے بجائے **{time}** آزمائیں — ٹریفک کم ہو کر **{level}** ہونے کی توقع ہے۔",
 
         "bus_route_options_heading": ":material/directions_bus: بس روٹ کے آپشنز",
