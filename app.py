@@ -1,7 +1,7 @@
 import streamlit as st
 import datetime
 import plotly.graph_objects as go
-from config import API_KEY, GMAIL_ADDRESS, GMAIL_APP_PASSWORD
+from config import API_KEY, GMAIL_ADDRESS, GMAIL_APP_PASSWORD, SUPPORT_NAME, SUPPORT_BANK, SUPPORT_ACCOUNT
 from utils import get_coordinates, get_fastest_route, estimate_cost, get_maps_link, match_area
 from ml import predict_traffic, load_model
 from bus_finder import find_matching_routes, find_proximity_routes, find_local_coords, enrich_journey, build_route_map, load_bus_routes
@@ -9,7 +9,17 @@ from streamlit_folium import st_folium
 from feedback import send_feedback_email
 from translations import get_translator
 
-st.set_page_config(page_title="RaahIQ", page_icon="🗺️", layout="wide")
+st.set_page_config(page_title="RaahIQ", page_icon=":material/map:", layout="wide")
+
+# Fonts load through <link> tags (preconnect + stylesheet), NOT a CSS
+# @import: @import is the slowest way to fetch fonts and was why the Urdu
+# Nastaliq font popped in late after the language toggle. With the links
+# placed first, the fonts start loading with the page itself.
+st.markdown("""
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Manrope:wght@400;500;600;700&family=Noto+Nastaliq+Urdu:wght@400;600;700&display=swap" rel="stylesheet">
+""", unsafe_allow_html=True)
 
 # ─── Language toggle (English / Urdu) ───
 if "lang" not in st.session_state:
@@ -17,7 +27,7 @@ if "lang" not in st.session_state:
 
 _lang_col1, _lang_col2 = st.columns([6, 1])
 with _lang_col2:
-    _lang_choice = st.radio("🌐", ["EN", "اردو"], horizontal=True, label_visibility="collapsed", key="lang_toggle")
+    _lang_choice = st.radio(":material/language:", ["EN", "اردو"], horizontal=True, label_visibility="collapsed", key="lang_toggle")
     st.session_state["lang"] = "en" if _lang_choice == "EN" else "ur"
 
 lang = st.session_state["lang"]
@@ -56,7 +66,6 @@ CATEGORY_COLORS = {
 
 st.markdown("""
 <style>
-    @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Manrope:wght@400;500;600;700&family=Noto+Nastaliq+Urdu:wght@400;600;700&display=swap');
 
     :root {
         --teal-900: #0B4F4A;
@@ -241,7 +250,7 @@ with st.sidebar:
     st.caption(t("feedback_caption"))
     fb_text = st.text_area(t("feedback_label"), placeholder=t("feedback_placeholder"), key="fb_text")
     fb_email = st.text_input(t("feedback_email_label"), key="fb_email")
-    if st.button(t("feedback_submit")):
+    if st.button(t("feedback_submit"), icon=":material/send:"):
         if fb_text.strip():
             try:
                 send_feedback_email(fb_text, fb_email, GMAIL_ADDRESS, GMAIL_APP_PASSWORD)
@@ -251,6 +260,22 @@ with st.sidebar:
                 st.error(t("feedback_error"))
         else:
             st.warning(t("feedback_empty_warning"))
+
+    st.divider()
+    st.markdown(f":material/database: [{t('dataset_label')}](https://doi.org/10.5281/zenodo.23638165)")
+    st.markdown(f":material/code: [{t('github_label')}](https://github.com/Ubaidrees/raahiq)")
+    st.markdown("<br>", unsafe_allow_html=True)
+    if st.button(t("support_button"), icon=":material/coffee:", key="support_btn"):
+        st.session_state["show_support"] = not st.session_state.get("show_support", False)
+    if st.session_state.get("show_support"):
+        st.caption(t("support_heading"))
+        if SUPPORT_ACCOUNT:
+            st.markdown(f"**{SUPPORT_NAME}**")
+            if SUPPORT_BANK:
+                st.markdown(SUPPORT_BANK)
+            st.code(SUPPORT_ACCOUNT)
+        else:
+            st.caption(t("support_coming"))
 
 # Tabs
 tab1, tab2, tab3, tab4, tab5 = st.tabs([
@@ -294,7 +319,7 @@ with tab1:
         period = "AM" if departure_time_obj.hour < 12 else "PM"
         time = f"{hour_12}:{departure_time_obj.minute:02d} {period}"
     st.markdown("<br>", unsafe_allow_html=True)
-    find = st.button(t("find_routes_button"))
+    find = st.button(t("find_routes_button"), icon=":material/search:")
 
     # Persist the search trigger + inputs in session_state so results survive
     # the automatic rerun that st_folium triggers when the map component loads.
@@ -314,7 +339,7 @@ with tab1:
     if search:
         s_start, s_end, s_time = search["start"], search["end"], search["time"]
 
-        st.markdown(f"### 📍 {s_start}  →  {s_end}  |  ⏰ {s_time}")
+        st.markdown(f"### :material/location_on: {s_start}  →  {s_end}  |  :material/schedule: {s_time}")
         st.markdown("<br>", unsafe_allow_html=True)
 
         # ── Step 1: Basic bus route match — works fully offline, no API calls.
@@ -377,18 +402,18 @@ with tab1:
                 traffic_now = predict_traffic(current_day, s_time, matched_area, "Clear")
 
                 badge_style = {
-                    "Light": ("#2E9B63", "🟢"),
-                    "Moderate": ("#C98826", "🟡"),
-                    "Heavy": ("#C1443D", "🔴"),
+                    "Light": ("#2E9B63", "●"),
+                    "Moderate": ("#C98826", "●"),
+                    "Heavy": ("#C1443D", "●"),
                 }
-                badge_color, badge_emoji = badge_style.get(traffic_now, ("#999", "⚪"))
+                badge_color, badge_emoji = badge_style.get(traffic_now, ("#999", "●"))
 
                 st.markdown(f"""
                 <div class='route-fastest'>
                     <h2 style='color:var(--teal-700); margin:0; font-size:1.3rem;'>{t("fastest_card_title")}</h2>
                     <p style='color:var(--ink-soft); margin:5px 0 12px 0; font-size:0.9rem;'>{t("via_fastest_route")}</p>
                     <p class='price' style='color:var(--ink)'>{f['duration']} {t("mins_suffix")}</p>
-                    <p class='stat'>📏 {f['distance']} km</p>
+                    <p class='stat'>{f['distance']} km</p>
                     <p class='stat'>{t("rickshaw_label")}</p>
                     <p class='stat' style='color:var(--teal-700); font-weight:700; font-size:1.1rem'>Rs. {cost}</p>
                     <p class='stat' style='color:{badge_color}; font-weight:700; margin-top:10px;'>{badge_emoji} {traffic_display.get(traffic_now, traffic_now)} {t("traffic_expected")} {s_time}</p>
@@ -435,12 +460,6 @@ with tab1:
 
         with col2:
             st.markdown(f"#### {t('bus_route_options_heading')}")
-
-            if not internet_ok:
-                if rate_limited:
-                    st.warning(t("quota_warning"))
-                else:
-                    st.warning(t("no_internet_warning"))
 
             if basic_matches:
                 option_labels = [
@@ -509,7 +528,7 @@ with tab1:
 
 # ─── TAB 2 — Traffic AI ───
 with tab2:
-    st.markdown("### 🧠 AI Traffic Prediction")
+    st.markdown("### :material/traffic: AI Traffic Prediction")
     st.markdown("*Select your travel details — ML will predict traffic conditions!*")
 
     time_options = [
@@ -521,27 +540,27 @@ with tab2:
 
     col1, col2, col3, col4 = st.columns(4)
     with col1:
-        selected_day = st.selectbox("📅 Day", days_list)
+        selected_day = st.selectbox(t("day_label"), days_list)
     with col2:
-        selected_time = st.selectbox("⏰ Time", time_options, index=8)
+        selected_time = st.selectbox(t("time_label"), time_options, index=8)
     with col3:
-        selected_area = st.selectbox("📍 Area", areas_list)
+        selected_area = st.selectbox(t("area_label"), areas_list)
     with col4:
-        selected_weather = st.selectbox("🌤️ Weather", weather_list)
+        selected_weather = st.selectbox(t("weather_label"), weather_list)
 
     traffic_result = predict_traffic(selected_day, selected_time, selected_area, selected_weather)
 
     if traffic_result == "Heavy":
         traffic_color = "#C1443D"
-        traffic_emoji = "🔴"
+        traffic_emoji = "●"
         traffic_msg = "Leave early — heavy traffic ahead!"
     elif traffic_result == "Moderate":
         traffic_color = "#C98826"
-        traffic_emoji = "🟡"
+        traffic_emoji = "●"
         traffic_msg = "Expect some delays on the road!"
     else:
         traffic_color = "#2E9B63"
-        traffic_emoji = "🟢"
+        traffic_emoji = "●"
         traffic_msg = "Great time to travel — smooth roads!"
 
     st.markdown(f"""
@@ -550,21 +569,21 @@ with tab2:
          border: 2px solid {traffic_color}; text-align: center;'>
         <h2 style='color:{traffic_color}; margin:0'>{traffic_emoji} {traffic_result} Traffic</h2>
         <p style='color:#555; margin:8px 0 0 0; font-size:1.1rem'>{traffic_msg}</p>
-        <p style='color:#999; margin:5px 0 0 0; font-size:0.85rem'>🤖 Powered by Random Forest ML Model</p>
+        <p style='color:#999; margin:5px 0 0 0; font-size:0.85rem'>Powered by Random Forest ML Model</p>
     </div>
     """, unsafe_allow_html=True)
 
 # ─── TAB 3 — Forecast ───
 with tab3:
-    st.markdown("### 📊 Traffic Forecast — Full Day")
+    st.markdown("### :material/bar_chart: Traffic Forecast — Full Day")
 
     col1, col2, col3 = st.columns(3)
     with col1:
-        forecast_day = st.selectbox("📅 Day", days_list, key="forecast_day")
+        forecast_day = st.selectbox(t("day_label"), days_list, key="forecast_day")
     with col2:
-        forecast_area = st.selectbox("📍 Area", areas_list, key="forecast_area")
+        forecast_area = st.selectbox(t("area_label"), areas_list, key="forecast_area")
     with col3:
-        forecast_weather = st.selectbox("🌤️ Weather", weather_list, key="forecast_weather")
+        forecast_weather = st.selectbox(t("weather_label"), weather_list, key="forecast_weather")
 
     st.markdown(f"*Traffic prediction for **{forecast_day}** in **{forecast_area}** — {forecast_weather} weather*")
 
@@ -596,7 +615,7 @@ with tab3:
         x=time_labels,
         y=traffic_levels,
         marker_color=colors,
-        text=["🟢 Light" if t == 1 else "🟡 Moderate" if t == 2 else "🔴 Heavy" for t in traffic_levels],
+        text=["Light" if t == 1 else "Moderate" if t == 2 else "Heavy" for t in traffic_levels],
         textposition='outside',
         hovertemplate='<b>%{x}</b><br>Traffic: %{text}<extra></extra>'
     ))
@@ -606,7 +625,7 @@ with tab3:
         paper_bgcolor='white',
         yaxis=dict(
             tickvals=[1, 2, 3],
-            ticktext=["🟢 Light", "🟡 Moderate", "🔴 Heavy"],
+            ticktext=["Light", "Moderate", "Heavy"],
             gridcolor='#f0f0f0',
             range=[0, 3.8]
         ),
@@ -620,16 +639,16 @@ with tab3:
 
 # ─── TAB 4 — Petrol Calculator ───
 with tab4:
-    st.markdown("### ⛽ Petrol Calculator")
+    st.markdown("### :material/local_gas_station: Petrol Calculator")
     st.markdown("*Travelling by bike? Calculate your exact fuel cost!*")
 
     col1, col2 = st.columns(2)
     with col1:
-        petrol_distance = st.number_input("📏 Distance (km)", min_value=1.0, max_value=200.0, value=10.0)
-        bike_avg = st.number_input("🏍️ Bike Average (km/liter)", min_value=10, max_value=80, value=40)
+        petrol_distance = st.number_input("Distance (km)", min_value=1.0, max_value=200.0, value=10.0)
+        bike_avg = st.number_input("Bike Average (km/liter)", min_value=10, max_value=80, value=40)
     with col2:
-        petrol_price = st.number_input("💰 Petrol Price (Rs/liter)", min_value=200, max_value=500, value=415)
-        trips = st.number_input("🔄 Trips per Month", min_value=1, max_value=60, value=22)
+        petrol_price = st.number_input("Petrol Price (Rs/liter)", min_value=200, max_value=500, value=415)
+        trips = st.number_input("Trips per Month", min_value=1, max_value=60, value=22)
 
     liters_needed = round(petrol_distance / bike_avg, 2)
     total_cost = round(liters_needed * petrol_price)
@@ -637,25 +656,25 @@ with tab4:
 
     st.markdown(f"""
     <div class='petrol-card'>
-        <h3 style='color:#C98826; margin:0 0 15px 0'>⛽ Fuel Summary</h3>
-        <p style='font-size:1.1rem; color:#333; margin:8px 0'>📏 Distance: <b>{petrol_distance} km</b></p>
-        <p style='font-size:1.1rem; color:#333; margin:8px 0'>🛢️ Fuel Required: <b>{liters_needed} liters</b></p>
-        <p style='font-size:1.1rem; color:#333; margin:8px 0'>💰 Per Trip Cost: <b>Rs. {total_cost}</b></p>
+        <h3 style='color:#C98826; margin:0 0 15px 0'>Fuel Summary</h3>
+        <p style='font-size:1.1rem; color:#333; margin:8px 0'>Distance: <b>{petrol_distance} km</b></p>
+        <p style='font-size:1.1rem; color:#333; margin:8px 0'>Fuel Required: <b>{liters_needed} liters</b></p>
+        <p style='font-size:1.1rem; color:#333; margin:8px 0'>Per Trip Cost: <b>Rs. {total_cost}</b></p>
         <hr style='border-color:#eee; margin:15px 0'>
-        <p style='font-size:1.4rem; color:#C98826; font-weight:900; margin:0'>💸 Monthly Cost: Rs. {monthly_cost}</p>
+        <p style='font-size:1.4rem; color:#C98826; font-weight:900; margin:0'>Monthly Cost: Rs. {monthly_cost}</p>
     </div>
     """, unsafe_allow_html=True)
 
 # ─── TAB 5 — Carpool ───
 with tab5:
-    st.markdown("### 🚗 Carpool — Coming Soon!")
+    st.markdown("### :material/directions_car: Carpool — Coming Soon!")
     st.markdown("*Find people going your way and share the ride!*")
-    st.info("🚀 Carpool feature is under development — coming in the next update!")
+    st.info(":material/rocket_launch: Carpool feature is under development, coming in the next update!")
     st.markdown("""
     **Planned Features:**
-    - 🔍 Find riders going your route
-    - 💰 Split fuel costs automatically
-    - ⭐ Rate your co-passengers
-    - 🔒 Verified profiles only
-    - 📍 Live location sharing
+    - :material/search: Find riders going your route
+    - :material/payments: Split fuel costs automatically
+    - :material/star: Rate your co-passengers
+    - :material/lock: Verified profiles only
+    - :material/location_on: Live location sharing
     """)

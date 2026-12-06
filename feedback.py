@@ -18,7 +18,7 @@ def send_feedback_email(feedback_text, contact_email, gmail_address, gmail_app_p
 
     timestamp = datetime.now().strftime("%d %b %Y, %I:%M %p")
     body_lines = [
-        f"New feedback received on RaahIQ — {timestamp}",
+        f"New feedback received on RaahIQ - {timestamp}",
         "",
         feedback_text.strip(),
     ]
@@ -26,7 +26,7 @@ def send_feedback_email(feedback_text, contact_email, gmail_address, gmail_app_p
         body_lines += ["", f"User's contact email (if they want a reply): {contact_email}"]
 
     msg = MIMEText("\n".join(body_lines))
-    msg["Subject"] = "🚌 New RaahIQ Feedback"
+    msg["Subject"] = "New RaahIQ Feedback"
     msg["From"] = gmail_address
     msg["To"] = gmail_address
     if contact_email:
