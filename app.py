@@ -282,9 +282,6 @@ with st.sidebar:
             st.warning(t("feedback_empty_warning"))
 
     st.divider()
-    st.markdown(f":material/database: [{t('dataset_label')}](https://doi.org/10.5281/zenodo.23638165)")
-    st.markdown(f":material/code: [{t('github_label')}](https://github.com/Ubaidrees/raahiq)")
-    st.markdown("<br>", unsafe_allow_html=True)
     if st.button(t("support_button"), icon=":material/coffee:", key="support_btn"):
         st.session_state["show_support"] = not st.session_state.get("show_support", False)
     if st.session_state.get("show_support"):
@@ -296,6 +293,9 @@ with st.sidebar:
             st.code(SUPPORT_ACCOUNT)
         else:
             st.caption(t("support_coming"))
+    st.markdown("<br>", unsafe_allow_html=True)
+    st.markdown(f":material/database: [{t('dataset_label')}](https://doi.org/10.5281/zenodo.23638165)")
+    st.markdown(f":material/code: [{t('github_label')}](https://github.com/Ubaidrees/raahiq)")
 
 # Tabs
 tab1, tab2, tab3, tab4, tab5 = st.tabs([
