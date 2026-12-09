@@ -76,7 +76,7 @@ TRANSLATIONS = {
 
         "tab_explore": ":material/explore: Explore",
         "explore_heading": ":material/explore: Explore Routes and Areas",
-        "explore_subheading": "*Browse every bus route, its stops, connecting buses and estimated fares.*",
+        "explore_subheading": "*Browse every bus route, its stops and connecting buses.*",
         "explore_mode_routes": "Routes",
         "explore_mode_areas": "Areas",
         "category_label": "Bus category",
@@ -183,7 +183,7 @@ TRANSLATIONS = {
 
         "tab_explore": ":material/explore: روٹس دیکھیں",
         "explore_heading": ":material/explore: روٹس اور علاقے دیکھیں",
-        "explore_subheading": "*ہر بس روٹ، اس کے اسٹاپ، جڑنے والی بسیں اور متوقع کرایہ دیکھیں۔*",
+        "explore_subheading": "*ہر بس روٹ، اس کے اسٹاپ اور جڑنے والی بسیں دیکھیں۔*",
         "explore_mode_routes": "روٹس",
         "explore_mode_areas": "علاقے",
         "category_label": "بس کی قسم",
