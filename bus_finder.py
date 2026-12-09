@@ -232,6 +232,67 @@ def find_all_matching_routes(start_location, end_location, start_coords=None, en
     return combined[:top_n]
 
 
+
+def find_transfer_routes(start_location, end_location, routes_path="bus_routes.json",
+                         top_n=5, include_pink=False):
+    """Find one-transfer bus journeys using exact shared stop names.
+
+    Each leg may run in either direction along its published stop list, the
+    same convention the direct finder uses for return journeys. Results are
+    ranked by match confidence first, then by total stops travelled.
+    """
+    routes = load_bus_routes(routes_path)
+    if not include_pink:
+        routes = [r for r in routes if r["category"] != "Pink Bus"]
+
+    start_matches = {}
+    end_matches = {}
+    for route in routes:
+        s_stop, s_idx, s_score = _find_best_stop_match(start_location, route["stops"])
+        if s_stop is not None:
+            start_matches[route["id"]] = (route, s_stop, s_idx, s_score)
+        e_stop, e_idx, e_score = _find_best_stop_match(end_location, route["stops"])
+        if e_stop is not None:
+            end_matches[route["id"]] = (route, e_stop, e_idx, e_score)
+
+    results = []
+    seen = set()
+    for first_id, (first, board_stop, board_idx, board_score) in start_matches.items():
+        first_positions = {stop: idx for idx, stop in enumerate(first["stops"])}
+        for second_id, (second, alight_stop, alight_idx, alight_score) in end_matches.items():
+            if first_id == second_id:
+                continue
+            second_positions = {stop: idx for idx, stop in enumerate(second["stops"])}
+            shared = set(first_positions) & set(second_positions)
+            for transfer_stop in shared:
+                if transfer_stop in {board_stop, alight_stop}:
+                    continue
+                leg1_stops = abs(first_positions[transfer_stop] - board_idx)
+                leg2_stops = abs(alight_idx - second_positions[transfer_stop])
+                if leg1_stops == 0 or leg2_stops == 0:
+                    continue
+                key = (first_id, second_id, transfer_stop)
+                if key in seen:
+                    continue
+                seen.add(key)
+                results.append({
+                    "first_route_id": first_id,
+                    "first_category": first["category"],
+                    "second_route_id": second_id,
+                    "second_category": second["category"],
+                    "board_stop": board_stop,
+                    "transfer_stop": transfer_stop,
+                    "alight_stop": alight_stop,
+                    "leg1_stops": leg1_stops,
+                    "leg2_stops": leg2_stops,
+                    "total_stops": leg1_stops + leg2_stops,
+                    "confidence": round((board_score + alight_score) / 2, 2),
+                })
+
+    results.sort(key=lambda r: (-r["confidence"], r["total_stops"]))
+    return results[:top_n]
+
+
 def enrich_journey(match, start_coords, end_coords, api_key):
     NAME_MATCH_THRESHOLD = 0.85
     ZERO_LEG = {"distance_km": 0.0, "duration_min": 0}

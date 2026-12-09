@@ -4,7 +4,11 @@ import plotly.graph_objects as go
 from config import API_KEY, GMAIL_ADDRESS, GMAIL_APP_PASSWORD, SUPPORT_NAME, SUPPORT_BANK, SUPPORT_ACCOUNT
 from utils import get_coordinates, get_fastest_route, estimate_cost, get_maps_link, match_area
 from ml import predict_traffic, load_model
-from bus_finder import find_matching_routes, find_proximity_routes, find_local_coords, enrich_journey, build_route_map, load_bus_routes
+from bus_finder import (
+    find_matching_routes, find_proximity_routes, find_local_coords,
+    enrich_journey, build_route_map, load_bus_routes,
+    find_transfer_routes,
+)
 from streamlit_folium import st_folium
 from feedback import send_feedback_email
 from translations import get_translator
@@ -83,9 +87,17 @@ CATEGORY_COLORS = {
     "Coach": "#6B4FA0",
     "Other Bus": "#D4901F",
     "Red Bus": "#C1443D",
+    "Pink Bus": "#D63384",
     "EV Bus": "#2E9B63",
+    "Double Decker": "#8B1E3F",
     "BRT": "#2E5FA3",
 }
+
+CATEGORY_ORDER = [
+    "Mini Bus", "Coach", "Other Bus", "Red Bus", "Pink Bus",
+    "EV Bus", "Double Decker", "BRT",
+]
+
 
 st.markdown("""
 <style>
@@ -303,12 +315,12 @@ with st.sidebar:
     st.markdown(f":material/code: [{t('github_label')}](https://github.com/Ubaidrees/raahiq)")
 
 # Tabs
-tab1, tab2, tab3, tab4, tab5 = st.tabs([
+tab1, tab_explore, tab2, tab3, tab4 = st.tabs([
     t("tab_route_planner"),
+    t("tab_explore"),
     t("tab_traffic_ai"),
     t("tab_forecast"),
     t("tab_petrol"),
-    t("tab_carpool"),
 ])
 
 # ─── TAB 1 — Route Planner ───
@@ -343,6 +355,7 @@ with tab1:
         hour_12 = departure_time_obj.hour % 12 or 12
         period = "AM" if departure_time_obj.hour < 12 else "PM"
         time = f"{hour_12}:{departure_time_obj.minute:02d} {period}"
+    include_pink = st.checkbox(t("include_pink"), key="include_pink")
     st.markdown("<br>", unsafe_allow_html=True)
     find = st.button(t("find_routes_button"), icon=":material/search:")
 
@@ -354,6 +367,7 @@ with tab1:
                 "start": " ".join(start.split()),
                 "end": " ".join(end.split()),
                 "time": time,
+                "include_pink": include_pink,
             }
         else:
             st.session_state['route_search'] = None
@@ -365,12 +379,15 @@ with tab1:
         s_start, s_end, s_time = search["start"], search["end"], search["time"]
 
         st.markdown(f"### :material/location_on: {s_start}  →  {s_end}  |  :material/schedule: {s_time}")
+
         st.markdown("<br>", unsafe_allow_html=True)
 
         # ── Step 1: Basic bus route match — works fully offline, no API calls.
         # top_n=15 so users see (almost) every bus serving this route and can
         # pick whichever they prefer, instead of us picking for them. ──
         basic_matches = find_matching_routes(s_start, s_end, top_n=15)
+        if not search.get("include_pink"):
+            basic_matches = [m for m in basic_matches if m["category"] != "Pink Bus"]
 
         # ── Step 2: Try internet-dependent features (geocoding, driving, Fastest card) ──
         from openrouteservice.exceptions import ApiError
@@ -392,6 +409,8 @@ with tab1:
                     # (e.g. "Star Gate" query catching a route that only lists "Colony Gate").
                     seen_ids = {m["route_id"] for m in basic_matches}
                     proximity_matches = find_proximity_routes(start_coords, end_coords, top_n=15)
+                    if not search.get("include_pink"):
+                        proximity_matches = [m for m in proximity_matches if m["category"] != "Pink Bus"]
                     for pm in proximity_matches:
                         if pm["route_id"] not in seen_ids:
                             basic_matches.append(pm)
@@ -551,9 +570,112 @@ with tab1:
             else:
                 st.info(t("no_route_found"))
 
+            transfer_options = find_transfer_routes(
+                s_start, s_end, top_n=5,
+                include_pink=bool(search.get("include_pink")),
+            )
+            if transfer_options and not basic_matches:
+                with st.expander(t("transfer_heading"), expanded=True):
+                    st.caption(t("transfer_intro"))
+                    for option in transfer_options:
+                        st.markdown(
+                            f"**{option['first_route_id']} · {option['first_category']}** "
+                            f"{option['board_stop']} → {option['transfer_stop']}  \n"
+                            f"**{option['second_route_id']} · {option['second_category']}** "
+                            f"{option['transfer_stop']} → {option['alight_stop']}  \n"
+                            f"{t('transfer_via', stop=option['transfer_stop'])} · "
+                            f"{t('transfer_stops', a=option['leg1_stops'], b=option['leg2_stops'])}"
+                        )
+                        st.divider()
+
         st.markdown("<br>", unsafe_allow_html=True)
         if internet_ok:
             st.success(t("success_message"))
+
+# ─── Explore tab: route directory, areas and fare guide ───
+with tab_explore:
+    st.markdown(f"### {t('explore_heading')}")
+    st.markdown(t("explore_subheading"))
+
+    all_routes = load_bus_routes()
+    all_stops = sorted({s for r in all_routes for s in r["stops"]})
+    explore_mode = st.radio(
+        t("explore_heading"),
+        [t("explore_mode_routes"), t("explore_mode_areas")],
+        horizontal=True,
+        label_visibility="collapsed",
+        key="explore_mode",
+    )
+
+    if explore_mode == t("explore_mode_routes"):
+        available_categories = [c for c in CATEGORY_ORDER if any(r["category"] == c for r in all_routes)]
+        category_choice = st.selectbox(
+            t("category_label"),
+            [t("all_categories")] + available_categories,
+            key="explore_category",
+        )
+        filtered_routes = [
+            r for r in all_routes
+            if category_choice == t("all_categories") or r["category"] == category_choice
+        ]
+        route_labels = [
+            f"{r['id']} · {r['category']}"
+            + (f" ({t('women_only')})" if r["category"] == "Pink Bus" else "")
+            + f" · {r['stops'][0]} → {r['stops'][-1]}"
+            for r in filtered_routes
+        ]
+        chosen_route_label = st.selectbox(t("route_label"), route_labels, key="explore_route")
+        chosen_route = filtered_routes[route_labels.index(chosen_route_label)]
+        reverse = st.checkbox(t("reverse_direction"), key="explore_reverse")
+        display_stops = list(reversed(chosen_route["stops"])) if reverse else chosen_route["stops"]
+        route_color = CATEGORY_COLORS.get(chosen_route["category"], "#12857A")
+
+        st.markdown(f"""
+        <div class='route-cheapest' style='border-left-color:{route_color}; margin-top:12px;'>
+            <span class='route-badge' style='background:{route_color};'>{chosen_route['id']} · {chosen_route['category']}</span>
+            <p class='stat'><b>{display_stops[0]} → {display_stops[-1]}</b></p>
+            <p class='stat'>{t("stops_count", n=len(display_stops))}</p>
+        </div>
+        """, unsafe_allow_html=True)
+
+        stop_col1, stop_col2 = st.columns(2)
+        halfway = (len(display_stops) + 1) // 2
+        with stop_col1:
+            for idx, stop in enumerate(display_stops[:halfway], start=1):
+                st.markdown(f"{idx}. {stop}")
+        with stop_col2:
+            for idx, stop in enumerate(display_stops[halfway:], start=halfway + 1):
+                st.markdown(f"{idx}. {stop}")
+
+        chosen_stop_set = set(chosen_route["stops"])
+        connecting = []
+        for other in all_routes:
+            if other["id"] == chosen_route["id"]:
+                continue
+            shared_count = len(chosen_stop_set & set(other["stops"]))
+            if shared_count:
+                connecting.append((shared_count, other))
+        connecting.sort(key=lambda item: (-item[0], item[1]["id"]))
+        if connecting:
+            with st.expander(t("connecting_buses")):
+                st.write(" · ".join(
+                    f"{other['id']} ({other['category']})"
+                    for _, other in connecting[:30]
+                ))
+    else:
+        selected_area = st.selectbox(t("area_label"), all_stops, key="explore_area")
+        area_routes = [r for r in all_routes if selected_area in r["stops"]]
+        st.markdown(f"#### {t('buses_through_area', n=len(area_routes), area=selected_area)}")
+        for route in area_routes:
+            route_color = CATEGORY_COLORS.get(route["category"], "#12857A")
+            st.markdown(f"""
+            <div class='route-cheapest' style='border-left-color:{route_color}; margin-top:10px;'>
+                <span class='route-badge' style='background:{route_color};'>{route['id']} · {route['category']}</span>
+                <p class='stat'><b>{route['stops'][0]} → {route['stops'][-1]}</b></p>
+                <p class='stat'>{t("stops_count", n=len(route['stops']))}</p>
+            </div>
+            """, unsafe_allow_html=True)
+
 
 # ─── TAB 2 — Traffic AI ───
 with tab2:
@@ -694,16 +816,3 @@ with tab4:
     </div>
     """, unsafe_allow_html=True)
 
-# ─── TAB 5 — Carpool ───
-with tab5:
-    st.markdown("### :material/directions_car: Carpool — Coming Soon!")
-    st.markdown("*Find people going your way and share the ride!*")
-    st.info(":material/rocket_launch: Carpool feature is under development, coming in the next update!")
-    st.markdown("""
-    **Planned Features:**
-    - :material/search: Find riders going your route
-    - :material/payments: Split fuel costs automatically
-    - :material/star: Rate your co-passengers
-    - :material/lock: Verified profiles only
-    - :material/location_on: Live location sharing
-    """)
